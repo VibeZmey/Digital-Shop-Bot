@@ -9,15 +9,15 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Rubleoff/DigitalShopDemo.git"
+    "url": "git+https://github.com/VibeZmey/Digital-Shop-Bot.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/Rubleoff/DigitalShopDemo/issues"
+    "url": "https://github.com/VibeZmey/Digital-Shop-Bot/issues"
   },
-  "homepage": "https://github.com/Rubleoff/DigitalShopDemo#readme",
+  "homepage": "https://github.com/VibeZmey/Digital-Shop-Bot#readme",
   "dependencies": {
     "cors": "^2.8.5",
     "crypto": "^1.0.1",

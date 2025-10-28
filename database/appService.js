@@ -1,11 +1,11 @@
 const { query, pool } = require('./connection');
-const {text} = require("express");
+//const {text} = require("express");
 
 class AppService {
 
     static async unsleepQuery(){
         try {
-            const result = await pool.query(`SELECT 1;`);
+            await pool.query(`SELECT 1;`);
             console.log(`✅ Запрос для просыпания`);
         } catch (error) {
             if (error.code === '23505') { // unique constraint violation
@@ -188,6 +188,44 @@ class AppService {
         }
     }
 
+    static async getAllOrders(){
+        try{
+            const sql = `SELECT
+                                        
+                                         p.name,
+                                         p.price,
+                                         c.image_path AS image_path,
+                                         o.status,
+                                         o.order_opened,
+                                         o.order_closed,
+                                         o.password,
+                                         o.login,
+                                         o.order_id
+                                     FROM orders o
+                                     JOIN products p ON o.product_id = p.id
+                                     JOIN categories c ON p.category_id = c.id
+                                     WHERE o.status != 'completed';`
+            const result = await pool.query(sql);
+            console.log(result.rows);
+            return result.rows;
+        }catch (error) {
+            console.log(`⚠️ Ошибка получения заказов`);
+            throw error;
+        }
+    }
+
+    static async updateOrder(orderId, status){
+        try{
+
+            const sql = 'UPDATE orders SET status = $1, order_closed = CURRENT_TIMESTAMP WHERE order_id = $2';
+            const values = [status, orderId];
+
+            await pool.query(sql, values);
+        }catch (error) {
+            console.log(`⚠️ Ошибка выполнения заказа`);
+            throw error;
+        }
+    }
     static async getCategories(){
         try{
             return await pool.query(`SELECT id, name, image_path as icon FROM categories ORDER BY name`);

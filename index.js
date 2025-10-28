@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const {UserService}  = require('./database/userService');
 const {AppService}  = require('./database/appService');
 
-const {query, pool} = require('./database/connection.js');
+const {pool} = require('./database/connection.js');
 
 const TelegramApi = require('node-telegram-bot-api');
 
@@ -90,7 +90,7 @@ app.get(`/api/shop-data`, async (req, res) => {
         if (!validateInitData(initData, process.env.BOT_TOKEN)) {
             return res.status(403).json({ error: 'Invalid initData' });
         }
-        const { user, chat } = parseInitData(initData);
+        const { user } = parseInitData(initData);
 
         const resultCat = await AppService.getProducts();
         const resultOrd = await AppService.getOrdersByUserId(user.id);
@@ -109,6 +109,7 @@ app.get(`/api/shop-data`, async (req, res) => {
 
 app.get('/api/order', async (req, res) => {
     try {
+        const type = req.query.type;
         const initData =  req.query.initData;
         if (typeof initData !== 'string') {
             return res.status(400).json({ error: 'initData must be string' });
@@ -116,11 +117,19 @@ app.get('/api/order', async (req, res) => {
         if (!validateInitData(initData, process.env.BOT_TOKEN)) {
             return res.status(403).json({ error: 'Invalid initData' });
         }
-        const { user, chat } = parseInitData(initData);
+        const { user} = parseInitData(initData);
 
-        const resultOrd = await AppService.getOrdersByUserId(user.id);
+        if(type === 'loadUserOrders'){
 
-        res.json({ success: true, data: { orders: resultOrd } });
+            const resultOrd = await AppService.getOrdersByUserId(user.id);
+            res.json({ success: true, data: { orders: resultOrd } });
+        }else if(type === 'loadAllOrders'){
+
+            const resultOrd = await AppService.getAllOrders();
+            res.json({ success: true, data: { orders: resultOrd } });
+        }
+
+
     } catch (error) {
         console.error('Database error:', error);
         res.status(500).json({ success: false, error: error.message });
@@ -142,24 +151,29 @@ app.post('/api/order', async (req, res) => {
         const chatId = chat?.id ?? user?.id;
 
         if (!chatId) return res.status(400).json({ error: 'chat_id not found' });
-        console.log(payload);
-        const order = {
-            order_id: crypto.randomUUID(),
-            user_id: user.id,
-            product_id: payload.product.id,
-            login: payload.login,
-            password: payload.password,
-            status: "inProcess",
-        }
 
-        const product = await AppService.getProductById(order.product_id);
-        const msg = "⚠️ Создан заказ\n```\n" + `Пользователь:\n\tTelegram id: ${user.id}\n\tUsername: ${user.first_name}\n\tDate: ${Date.now()}\n\nЗаказ №${order.order_id}\n\tКатегория: ${product.category_name}\n\tНазвание: ${product.product_name}` + "\n```";
+
 
         if(payload.type === "addOrder"){
+            const order = {
+                order_id: crypto.randomUUID(),
+                user_id: user.id,
+                product_id: payload.product.id,
+                login: payload.login,
+                password: payload.password,
+                status: "inProcess",
+            }
+
+            const product = await AppService.getProductById(order.product_id);
+            const msg = "⚠️ Создан заказ\n```\n" + `Пользователь:\n\tTelegram id: ${user.id}\n\tUsername: ${user.first_name}\n\tDate: ${Date.now()}\n\nЗаказ №${order.order_id}\n\tКатегория: ${product.category_name}\n\tНазвание: ${product.product_name}` + "\n```";
+
             await AppService.addOrder(order);
             ADMIN_IDS.forEach((e)=>{
                 bot.sendMessage(e, msg, {parse_mode: "MarkdownV2"});
             })
+        }else if(payload.type === "completeOrder"){
+            console.log(payload);
+            await AppService.updateOrder(payload.order_id, payload.status);
         }
 
         return res.json({ ok: true, message: 'Заказ принят' });
@@ -184,7 +198,7 @@ app.post('/api/submit', async (req, res) => {
         if (!chatId) return res.status(400).json({ error: 'chat_id not found' });
 
         if(payload.type === "addCategory"){
-            const result = await AppService.addCategory(payload.category);
+            await AppService.addCategory(payload.category);
         }
         if(payload.type === "addProduct"){
             await AppService.addProduct(payload.product);
@@ -235,8 +249,8 @@ const awaitingPhotoMailing = {};
 const awaitingTextMailing = {};
 
 const logUserAction = async (userId) => {
-    const timestamp = new Date().toISOString();
-    const logedUser = await UserService.createOrUpdateUser(userId);
+
+    await UserService.createOrUpdateUser(userId);
 }
 
 async function showMainMenu(chatId, isAdmin) {
@@ -318,7 +332,7 @@ bot.onText(/\/sql (.+)/, async (ctx, match) => {
 
 bot.onText(/\/start/, async (msg) => {
     const chatId = msg.chat.id;
-    const text = msg.text;
+    //const text = msg.text;
     const userId = msg.from.id;
     console.log(msg);
     await logUserAction(msg.from);
@@ -371,7 +385,7 @@ const sendPhotoWithText = async (userId, photoPath, caption) => {
 bot.on("photo", async (msg) => {
     const chatId = msg.chat.id;
     const adminId = msg.from.id;
-    const massageId = msg.message_id;
+    //const massageId = msg.message_id;
 
     try {
         if(!isAdmin(adminId)) return;
@@ -424,14 +438,14 @@ bot.on("message", async (msg) => {
 
     const chatId = msg.chat.id;
     const adminId = msg.from.id;
-    const massageId = msg.message_id;
+    //const massageId = msg.message_id;
 
     try{
         if(!isAdmin(adminId)) return;
 
         if(awaitingTextMailing[adminId]){
 
-            const caption = msg.text;
+            //const caption = msg.text;
 
             await bot.sendMessage(chatId, '📤 Начинаю рассылку');
 
@@ -484,7 +498,7 @@ bot.on("callback_query", async (query) => {
     const chatId = query.message.chat.id;
     const massageId = query.message.message_id;
     const userId = query.from.id;
-    const username = query.from.username;
+    //const username = query.from.username;
 
     if(!isAdmin(userId)){
         await bot.answerCallbackQuery(query.id, "❌ Нет доступа", true);
