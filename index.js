@@ -13,7 +13,7 @@ const TelegramApi = require('node-telegram-bot-api');
 
 const bot = new TelegramApi(process.env.BOT_TOKEN);
 
-const express = require('express');
+const express = reuire('express');
 
 const app = express();
 app.use(express.json());
